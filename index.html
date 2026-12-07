@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tombola de Noël</title>
+<meta name="claude:search" content="Site de tirage au sort pour une tombola d’école sur le thème de Noël. Une grande roue de 40 cases tourne pour désigner la case gagnante de chacun des 5 lots. On peut saisir le nom de l’acheteur de chaque case. Aspect festif : rouge, vert, or, neige qui tombe.">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#0f3d26;--bg2:#06210f;--red:#c8102e;--green:#1f7a3d;--gold:#ffd24a;--cream:#fff8e7;--card:rgba(0,0,0,.28);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+*{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,var(--bg1),var(--bg2));color:var(--cream);font-family:'Nunito',system-ui,sans-serif;overflow-x:hidden}
+h1,h2{font-family:'Mountains of Christmas',cursive,Georgia,serif;margin:0;color:var(--gold);text-shadow:0 2px 6px #0008}
+h1{font-size:clamp(2.2rem,6vw,3.8rem);text-align:center;padding:14px 10px 0}
+.sub{text-align:center;margin:2px 0 8px;opacity:.85}
+.snow{position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:0;overflow:hidden}
+.snow i{position:absolute;top:-20px;color:#fff;opacity:.8;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh) translateX(40px)}}
+main{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:20px;justify-content:center;align-items:flex-start;padding:10px 14px 30px;max-width:1200px;margin:auto}
+.wheelbox{position:relative;width:92vw;max-width:560px;margin:0 auto}.wheelbox:before{content:"";display:block;padding-top:100%}
+canvas#wheel{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
+.pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:20px solid transparent;border-right:20px solid transparent;border-top:44px solid var(--gold);filter:drop-shadow(0 3px 3px #0008);z-index:2}
+.panel{flex:1 1 300px;max-width:440px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:2px solid #ffd24a55;border-radius:18px;padding:14px 16px}
+.lot{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;margin:5px 0;background:#ffffff10}
+.lot.cur{background:var(--red);box-shadow:0 0 0 2px var(--gold)}
+.lot.done{background:#1f7a3d88}
+.lot .e{font-size:1.6rem}.lot .t{flex:1;font-weight:800}.lot .w{font-size:.9rem;text-align:right}
+button{font:inherit;touch-action:manipulation;-webkit-appearance:none;-webkit-tap-highlight-color:transparent;font-weight:800;cursor:pointer;border:0;border-radius:14px;padding:12px 18px;color:#fff;background:var(--green)}
+button:hover:not(:disabled){filter:brightness(1.15)}
+button:disabled{opacity:.5;cursor:default}
+#go{font-size:1.25rem;padding:16px;background:linear-gradient(#e8283f,var(--red));box-shadow:0 4px 0 #7d0a1c;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1;font-size:.85rem;background:#ffffff22}
+details summary{cursor:pointer;font-weight:800;color:var(--gold)}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:10px;max-height:300px;overflow:auto}
+.names label{display:flex;align-items:center;gap:4px;font-size:.8rem}
+.names b{min-width:22px;color:var(--gold)}
+.names input{width:100%;min-width:0;padding:5px 7px;border-radius:8px;border:1px solid #ffd24a66;background:#0006;color:var(--cream);font:inherit}
+.names label.won{opacity:.45}
+#modal{position:fixed;top:0;left:0;right:0;bottom:0;z-index:10;background:#000b;display:none;align-items:center;justify-content:center;padding:16px}
+#modal.on{display:flex}
+.pop{background:linear-gradient(160deg,#b00d27,#7d0a1c);border:4px solid var(--gold);border-radius:24px;padding:26px 30px;text-align:center;max-width:460px;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3)}}
+.pop .big{font-size:4rem;line-height:1}.pop h2{font-size:2.4rem}
+.pop .nm{font-size:1.9rem;font-weight:800;margin:6px 0}
+.pop button{margin-top:14px;background:var(--gold);color:#5a0613}
+#conf{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:11}
+</style>
+</head>
+<body>
+<div class="snow" id="snow"></div>
+<h1>🎄 Tombola de Noël 🎄</h1>
+<p class="sub">40 cases · 5 lots · que la chance soit avec vous&nbsp;!</p>
+<main>
+  <div class="wheelbox"><div class="pointer"></div><canvas id="wheel" width="760" height="760"></canvas></div>
+  <div class="panel">
+    <div class="card">
+      <h2>🎁 Les lots</h2>
+      <div id="lots"></div>
+    </div>
+    <button id="go">🎅 Lancer la roue</button>
+    <div class="card">
+      <details>
+        <summary>✏️ Qui a acheté quelle case&nbsp;?</summary>
+        <p style="font-size:.85rem;margin:8px 0 0">Tapez le prénom de l’acheteur pour chaque case (le même prénom peut apparaître plusieurs fois).</p>
+        <div class="names" id="names"></div>
+      </details>
+    </div>
+    <div class="row">
+      <button id="again">↺ Recommencer le tirage</button>
+      <button id="clear">🗑 Effacer les noms</button>
+    </div>
+  </div>
+</main>
+<div id="modal"><div class="pop"><div class="big" id="pe"></div><h2>Félicitations&nbsp;!</h2><div class="nm" id="pn"></div><div id="pl"></div><button id="ok">Continuer</button></div></div>
+<canvas id="conf"></canvas>
+<script>
+window.onerror=function(m,s,l){var d=document.createElement('div');d.style.cssText='position:relative;z-index:99;background:#fff;color:#c00;padding:8px;font:14px sans-serif';d.textContent='Erreur : '+m+' (ligne '+l+')';document.body.insertBefore(d,document.body.firstChild)};
+const LOTS=[{e:'🍫',n:'Boîte de chocolats'},{e:'🧸',n:'Peluche'},{e:'🌱',n:'Plante'},{e:'📖',n:'Livre'},{e:'🎄',n:'Déco de Noël'}];
+const N=40,SEG=2*Math.PI/N;
+let names=Array(N).fill(''),won=[],rot=0,spinning=false;
+try{const s=JSON.parse(localStorage.getItem('tombola-noel')||'null');if(s){if(Array.isArray(s.names)&&s.names.length===N)names=s.names;if(Array.isArray(s.won))won=s.won;}}catch(e){}
+function save(){try{localStorage.setItem('tombola-noel',JSON.stringify({names,won}))}catch(e){}}
+const $=id=>document.getElementById(id);
+const label=i=>names[i].trim()||('Case '+(i+1));
+// neige
+const sn=$('snow');for(let i=0;i<34;i++){const f=document.createElement('i');f.textContent=Math.random()<.5?'❄':'•';f.style.left=Math.random()*100+'%';f.style.fontSize=(8+Math.random()*16)+'px';f.style.animationDuration=(7+Math.random()*10)+'s';f.style.animationDelay=(-Math.random()*15)+'s';sn.appendChild(f)}
+// roue
+const cv=$('wheel'),ctx=cv.getContext('2d'),R=cv.width/2;
+function isWon(i){return won.some(w=>w.c===i)}
+function drawWheel(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.save();ctx.translate(R,R);
+  ctx.beginPath();ctx.arc(0,0,R-2,0,7);ctx.fillStyle='#ffd24a';ctx.fill();
+  ctx.rotate(rot);
+  const r=R-16;
+  for(let i=0;i<N;i++){
+    const a=i*SEG-Math.PI/2;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,a,a+SEG);ctx.closePath();
+    ctx.fillStyle=isWon(i)?'#4a4a4a':(i%2?'#1f7a3d':'#c8102e');ctx.fill();
+    ctx.strokeStyle='#fff8e7';ctx.lineWidth=2;ctx.stroke();
+    ctx.save();ctx.rotate(a+SEG/2);ctx.fillStyle=isWon(i)?'#999':'#fff';ctx.textAlign='right';ctx.textBaseline='middle';
+    ctx.font='800 26px Nunito,sans-serif';ctx.fillText(i+1,r-14,0);
+    const nm=names[i].trim();if(nm){ctx.font='700 15px Nunito,sans-serif';ctx.fillText(nm.length>11?nm.slice(0,10)+'…':nm,r-58,0)}
+    ctx.restore();
+  }
+  ctx.restore();
+  // moyeu
+  ctx.save();ctx.translate(R,R);
+  ctx.beginPath();ctx.arc(0,0,48,0,7);ctx.fillStyle='#ffd24a';ctx.fill();ctx.strokeStyle='#c8102e';ctx.lineWidth=6;ctx.stroke();
+  ctx.font='44px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⭐',0,3);
+  ctx.restore();
+}
+// panneau
+function renderLots(){
+  $('lots').innerHTML=LOTS.map((l,i)=>{
+    const w=won.find(x=>x.l===i);
+    const cls=w?'done':(i===won.length?'cur':'');
+    return `<div class="lot ${cls}"><span class="e">${l.e}</span><span class="t">${l.n}</span><span class="w">${w?('Case '+(w.c+1)+'<br>'+esc(names[w.c].trim())):(i===won.length?'à tirer 👉':'')}</span></div>`;
+  }).join('');
+  const done=won.length>=LOTS.length;
+  $('go').disabled=spinning||done;
+  $('go').textContent=done?'🎉 Tirage terminé !':('🎅 Tirer : '+LOTS[won.length].e+' '+LOTS[won.length].n);
+}
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function renderNames(){
+  $('names').innerHTML='';
+  for(let i=0;i<N;i++){
+    const l=document.createElement('label');l.id='nl'+i;l.className=isWon(i)?'won':'';
+    l.innerHTML='<b>'+(i+1)+'</b>';
+    const inp=document.createElement('input');inp.value=names[i];inp.maxLength=30;inp.placeholder='Prénom';
+    inp.oninput=()=>{names[i]=inp.value;save();if(!spinning){drawWheel();renderLots()}};
+    l.appendChild(inp);$('names').appendChild(l);
+  }
+}
+function refresh(){drawWheel();renderLots();for(let i=0;i<N;i++){const l=$('nl'+i);if(l)l.className=isWon(i)?'won':''}}
+// tirage
+$('go').onclick=()=>{
+  if(spinning||won.length>=LOTS.length)return;
+  const rem=[];for(let i=0;i<N;i++)if(!isWon(i))rem.push(i);
+  const arr=new Uint32Array(1);try{crypto.getRandomValues(arr)}catch(e){arr[0]=Math.floor(Math.random()*4294967295)}
+  const win=rem[arr[0]%rem.length];
+  const TAU=2*Math.PI;
+  const want=-((win+.5+(Math.random()-.5)*.7)*SEG);
+  const delta=(((want-rot)%TAU)+TAU)%TAU+TAU*(6+Math.floor(Math.random()*3));
+  const start=rot,dur=6500,t0=performance.now();spinning=true;renderLots();
+  (function step(t){
+    const p=Math.min(1,(performance.now()-t0)/dur),e=1-Math.pow(1-p,4);
+    rot=start+delta*e;drawWheel();
+    if(p<1)requestAnimationFrame(step);
+    else{rot=rot%TAU;spinning=false;won.push({c:win,l:won.length});save();refresh();showWin(win,won.length-1)}
+  })(t0);
+};
+function showWin(c,l){
+  $('pe').textContent=LOTS[l].e;
+  $('pn').textContent=names[c].trim()?names[c].trim()+' (case '+(c+1)+')':'Case '+(c+1);
+  $('pl').textContent='gagne : '+LOTS[l].n;
+  $('modal').classList.add('on');confetti();
+}
+$('ok').onclick=()=>$('modal').classList.remove('on');
+// boutons
+function twice(btn,txt,fn){let t;btn.onclick=()=>{if(spinning)return;if(btn.dataset.arm){clearTimeout(t);delete btn.dataset.arm;btn.textContent=txt;fn()}else{btn.dataset.arm=1;btn.textContent='Confirmer ?';t=setTimeout(()=>{delete btn.dataset.arm;btn.textContent=txt},3000)}}}
+twice($('again'),'↺ Recommencer le tirage',()=>{won=[];save();refresh()});
+twice($('clear'),'🗑 Effacer les noms',()=>{names=Array(N).fill('');won=[];save();renderNames();refresh()});
+// confettis
+function confetti(){
+  const c=$('conf');c.width=innerWidth;c.height=innerHeight;const x=c.getContext('2d');
+  const cols=['#c8102e','#1f7a3d','#ffd24a','#fff8e7'];
+  const ps=Array.from({length:160},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,s:5+Math.random()*7,c:cols[Math.random()*4|0],r:Math.random()*6}));
+  let f=0;(function a(){x.clearRect(0,0,c.width,c.height);ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=.1;x.fillStyle=p.c;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()});if(++f<240)requestAnimationFrame(a);else x.clearRect(0,0,c.width,c.height)})();
+}
+try{renderNames();refresh()}catch(e){window.onerror(e.message,'',0)}
+</script>
+</body>
+</html>
